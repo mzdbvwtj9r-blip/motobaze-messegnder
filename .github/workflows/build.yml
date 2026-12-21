@@ -2,7 +2,6 @@
 #   Android  .apk (install on a phone) and .aab (upload to Google Play)
 #   Windows  setup .exe installer and a portable .zip
 #   Linux    .AppImage (runs anywhere), .deb (Ubuntu/Debian) and a .tar.gz
-#   iPhone   unsigned build (App Store upload needs your Apple account, see README)
 # Push a tag like v1.0.0 to also publish the files as a GitHub Release.
 #
 # Settings > Secrets and variables > Actions:
@@ -65,8 +64,11 @@ jobs:
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        if: env.KEYSTORE != ''
         run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning::No Android signing key in the repo secrets: this build is signed with a throwaway debug key. Google Play rejects it, and phones can't update it to a properly signed version later."
+            exit 0
+          fi
           echo "$KEYSTORE" | base64 --decode > android/app/upload.keystore
           {
             echo "storeFile=app/upload.keystore"
@@ -76,8 +78,9 @@ jobs:
           } > android/key.properties
       - run: flutter pub get
       - run: flutter analyze
-      - run: flutter build appbundle --release --dart-define=SERVER_URL="$SERVER_URL"
-      - run: flutter build apk --release --dart-define=SERVER_URL="$SERVER_URL"
+      # Google Play needs a higher version code for every upload: use the build's run number.
+      - run: flutter build appbundle --release --build-number=${{ github.run_number }} --dart-define=SERVER_URL="$SERVER_URL"
+      - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=SERVER_URL="$SERVER_URL"
       - run: |
           VERSION=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)
           mkdir -p ../dist
@@ -85,28 +88,6 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk ../dist/Motobaze-$VERSION-android.apk
       - uses: actions/upload-artifact@v4
         with: { name: motobaze-android, path: dist/* }
-
-  ios:
-    runs-on: macos-latest
-    # GitHub's Macs are sometimes all busy; then this job fails without the code being at fault.
-    # Re-run it from the Actions tab later. It doesn't block the other downloads.
-    timeout-minutes: 60
-    defaults: { run: { working-directory: app } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
-      - run: flutter pub get
-      # Unsigned: proves the iPhone app builds. Signing and App Store upload need
-      # your Apple Developer account; see the README.
-      - run: flutter build ios --release --no-codesign --dart-define=SERVER_URL="$SERVER_URL"
-      - run: |
-          mkdir -p Payload ../dist
-          cp -R build/ios/iphoneos/Runner.app Payload/
-          VERSION=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)
-          zip -qr ../dist/Motobaze-$VERSION-ios-unsigned.ipa Payload
-      - uses: actions/upload-artifact@v4
-        with: { name: motobaze-ios-unsigned, path: dist/* }
 
   windows:
     runs-on: windows-latest
@@ -158,12 +139,8 @@ jobs:
         with: { name: motobaze-linux, path: dist/* }
 
   release:
-    # Publishes whatever built; the iPhone build is left out if no Mac was free.
-    if: >-
-      always() && startsWith(github.ref, 'refs/tags/v') &&
-      needs.server.result == 'success' && needs.android.result == 'success' &&
-      needs.windows.result == 'success' && needs.linux.result == 'success'
-    needs: [server, android, ios, windows, linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [server, android, windows, linux]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:

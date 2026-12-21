@@ -14,6 +14,8 @@
 //   POST /api/unblock           { phone }            -> { ok }
 //   POST /api/report            { phone, reason }    -> { ok }     (also blocks them)
 //   POST /api/account/delete    { password }         -> { ok }     (deletes the account and its messages)
+//   POST /api/account/delete-by-phone { phone, password } -> { ok } (same, without logging in: for the web page)
+// Web pages: /privacy (privacy policy), /delete-account (delete an account from a browser)
 // WebSocket: /ws?token=<token>  -> server pushes { type: "message", message }
 //
 // Every /api route except signup/login needs "Authorization: Bearer <token>".
@@ -81,6 +83,41 @@ h1{font-size:28px}h2{font-size:19px;margin-top:28px}</style></head><body>
 <p>Motobaze is not meant for children under 13.</p>
 <h2>Contact</h2>
 <p>Questions or requests: open an issue at <a href="https://github.com/mzdbvwtj9r-blip/motobaze-messegnder/issues">github.com/mzdbvwtj9r-blip/motobaze-messegnder/issues</a>.</p>
+</body></html>`;
+
+// Delete an account from a browser (Google Play requires a web link for this).
+const DELETE_PAGE = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delete your Motobaze account</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:460px;margin:40px auto;padding:0 20px;color:#1a1a1a}
+label{display:block;margin-top:14px;font-weight:600}input{width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid #888;border-radius:8px;margin-top:4px}
+button{margin-top:20px;width:100%;padding:12px;font:inherit;font-weight:600;color:#fff;background:#b3261e;border:0;border-radius:24px;cursor:pointer}
+button:disabled{opacity:.6}#msg{margin-top:16px}.err{color:#b3261e}.ok{color:#1b7f3b}</style></head><body>
+<h1>Delete your Motobaze account</h1>
+<p>This permanently deletes your account, every message you sent or received, and your login on all devices. It can't be undone.</p>
+<p>You can also do this in the app: account menu &gt; <b>Delete account</b>.</p>
+<form id="f">
+<label for="phone">Phone number</label><input id="phone" type="tel" autocomplete="tel" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<button id="go">Delete my account</button>
+</form>
+<p id="msg" role="status"></p>
+<script>
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg'), go = document.getElementById('go');
+  if (!confirm('Delete this account and all its messages for good?')) return;
+  go.disabled = true; msg.className = ''; msg.textContent = 'Deleting...';
+  try {
+    const r = await fetch('/api/account/delete-by-phone', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: document.getElementById('phone').value, password: document.getElementById('password').value }) });
+    const j = await r.json();
+    if (r.ok) { msg.className = 'ok'; msg.textContent = 'Your account and messages are deleted.'; e.target.reset(); }
+    else { msg.className = 'err'; msg.textContent = j.error || 'Something went wrong'; }
+  } catch { msg.className = 'err'; msg.textContent = "Can't reach the server. Try again."; }
+  go.disabled = false;
+});
+</script>
 </body></html>`;
 
 export function createServer({ dbPath = ':memory:' } = {}) {
@@ -247,6 +284,19 @@ export function createServer({ dbPath = ':memory:' } = {}) {
       return { token: newSession(user.id), user: publicUser(user) };
     }
 
+    if (method === 'POST' && path === '/api/account/delete-by-phone') {
+      const { phone, password } = readCredentials(await readJson(req));
+      if (tooManyFailures(phone)) throw new HttpError(429, 'Too many attempts. Try again in 15 minutes');
+      const target = q.userByPhone.get(phone);
+      if (!target || !(await checkPassword(password, target.password_hash))) {
+        recordFailure(phone);
+        throw new HttpError(401, 'Wrong phone number or password');
+      }
+      failures.delete(phone);
+      deleteAccount(target);
+      return { ok: true };
+    }
+
     if (method === 'POST' && path === '/api/login') {
       const { phone, password } = readCredentials(await readJson(req));
       if (tooManyFailures(phone)) throw new HttpError(429, 'Too many attempts. Try again in 15 minutes');
@@ -327,13 +377,17 @@ export function createServer({ dbPath = ':memory:' } = {}) {
       const body = await readJson(req);
       if (typeof body.password !== 'string' || !(await checkPassword(body.password, user.password_hash)))
         throw new HttpError(401, 'Wrong password');
-      q.deleteUser.run(user.id);
-      for (const ws of sockets.get(user.id) ?? []) ws.close();
-      sockets.delete(user.id);
+      deleteAccount(user);
       return { ok: true };
     }
 
     throw new HttpError(404, 'Not found');
+  }
+
+  function deleteAccount(user) {
+    q.deleteUser.run(user.id);
+    for (const ws of sockets.get(user.id) ?? []) ws.close();
+    sockets.delete(user.id);
   }
 
   function findUser(rawPhone) {
@@ -349,8 +403,9 @@ export function createServer({ dbPath = ':memory:' } = {}) {
     if (req.method === 'OPTIONS') { res.writeHead(204).end(); return; }
     try {
       const url = new URL(req.url, 'http://localhost');
-      if (req.method === 'GET' && url.pathname === '/privacy') {
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(PRIVACY_PAGE);
+      const page = req.method === 'GET' && { '/privacy': PRIVACY_PAGE, '/delete-account': DELETE_PAGE }[url.pathname];
+      if (page) {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page);
         return;
       }
       const result = await route(req, url);

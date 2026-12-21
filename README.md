@@ -7,7 +7,8 @@ Then you start a chat by typing someone's phone number, and messages arrive inst
 |---|---|---|
 | ![Sign up](docs/signup.png) | ![Chats](docs/chats.png) | ![Chat](docs/chat.png) |
 
-One app runs on **iPhone/iPad, Android, Windows, Linux** (and Mac).
+Motobaze runs on **Android, Windows and Linux**. (The app is built with Flutter, so an iPhone or Mac
+version is possible later; the project files for it are in `app/ios` and `app/macos`.)
 
 ## What's in this folder
 
@@ -76,7 +77,6 @@ and the files are also attached to a GitHub **Release**:
 | `Motobaze-1.0.0-x86_64.AppImage` | Any Linux: make it executable (`chmod +x`) and double-click it |
 | `motobaze_1.0.0_amd64.deb` | Ubuntu, Debian, Mint: double-click, or `sudo apt install ./motobaze_1.0.0_amd64.deb` |
 | `Motobaze-1.0.0-linux-x64.tar.gz` | Linux by hand: unpack and run `motobaze/motobaze` |
-| `Motobaze-1.0.0-ios-unsigned.ipa` | Proof the iPhone build works (App Store upload is step 4) |
 
 The Windows installer isn't code-signed, so Windows shows "Windows protected your PC" the first
 time: click **More info > Run anyway**. Buying a code-signing certificate removes that warning.
@@ -85,52 +85,46 @@ The version number comes from `version:` in `app/pubspec.yaml`.
 
 ### 3. Google Play (Android)
 
-1. Sign up at the Google Play Console (one-time US$25 fee).
-2. Make an upload key once, on any computer with Java:
-   ```bash
-   keytool -genkey -v -keystore upload.keystore -keyalg RSA -keysize 2048 -validity 10000 -alias upload
-   ```
-   Keep this file and its password safe forever: you need it for every update.
-3. Add these GitHub secrets: `ANDROID_KEYSTORE_BASE64` (output of `base64 -w0 upload.keystore`),
-   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`upload`), `ANDROID_KEY_PASSWORD`.
-4. Push a new tag, download `motobaze-android.aab` and upload it in the Play Console.
-5. Fill in the store listing, a **privacy policy URL**, the Data safety form
-   (you collect phone numbers and messages) and content rating.
-   New personal developer accounts must first run a closed test (Google currently asks for
-   12 testers over 14 days) before going public.
+**Signing key.** Every Play upload must be signed with the same "upload key". GitHub signs the
+builds with it once these four repository secrets exist (*Settings > Secrets and variables >
+Actions*): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`,
+`ANDROID_KEY_ALIAS`. Without them the build still works but is signed with a throwaway debug
+key that Play rejects (the build shows a warning). Keep a private backup of the key: never commit it.
+To make a new one: `keytool -genkeypair -keystore upload-keystore.jks -storetype PKCS12 -alias upload
+-keyalg RSA -keysize 4096 -validity 10000`, then `base64 -w0 upload-keystore.jks` for the first secret.
 
-### 4. Apple App Store (iPhone)
+**Version numbers.** Each GitHub build gets a higher version code (the run number), which Play needs
+for every new upload. The version name shown to users comes from `version:` in `app/pubspec.yaml`.
 
-GitHub builds, signs and uploads the iPhone app for you (`.github/workflows/app-store.yml`).
-You need the Apple Developer Program (US$99 a year), then do these once:
+**Publishing:**
 
-1. **Register the app's ID.** At developer.apple.com go to *Certificates, Identifiers & Profiles >
-   Identifiers > +*, choose *App IDs > App*, description `Motobaze`, *Explicit* bundle ID
-   `com.motobaze.motobaze`. (If Apple says it's taken, pick another, e.g. `com.yourname.motobaze`,
-   and tell Claude to change it in the project.)
-2. **Create the app.** In App Store Connect: *Apps > + > New App*, platform iOS, name `Motobaze`
-   (names are unique across the whole App Store; if it's taken, try e.g. `Motobaze Messenger`),
-   pick the bundle ID from step 1, SKU `motobaze`.
-3. **Make an API key.** App Store Connect: *Users and Access > Integrations > App Store Connect API >
-   Team Keys > +*, name `GitHub`, access **Admin**. Download the `.p8` file (Apple lets you download it
-   only once) and note the **Key ID** and the **Issuer ID** shown above the list.
-4. **Find your Team ID.** developer.apple.com > *Account > Membership details*.
-5. **Save them in GitHub, not in a chat.** In this repo: *Settings > Secrets and variables > Actions >
-   New repository secret*, four times:
-   `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, and
-   `APP_STORE_CONNECT_KEY` (open the `.p8` file in a text editor and paste all of it, including the
-   `BEGIN`/`END` lines).
-6. **Upload.** *Actions > Upload to App Store > Run workflow*. When it's green, the build appears in
-   App Store Connect under *TestFlight* after Apple processes it (5 to 30 minutes).
+1. Create a Google Play developer account at play.google.com/console (US$25 once; Google checks
+   your identity, which can take a few days).
+2. *Create app*: name `Motobaze`, app, free.
+3. Download `Motobaze-…-android.aab` from the newest GitHub build (*Actions* tab > newest run >
+   *Artifacts*), or from a release.
+4. Upload it to a **closed testing** track first. New personal developer accounts must run a closed
+   test with at least 12 testers for 14 days before they can publish to everyone (Google's rule at
+   the time of writing). Testers join through a link Play gives you.
+5. Fill in the *App content* section:
+   - Privacy policy: `https://server-production-80944ac1.up.railway.app/privacy`
+   - App access: **all functionality requires an account**; give reviewers a test phone number and
+     password (sign one up in the app).
+   - Ads: no. Target audience: 13 and older.
+   - Data safety: you collect **phone number** (account management) and **messages** (app
+     functionality), both encrypted in transit, not shared, not used for ads. Users can delete their
+     account in the app or at
+     `https://server-production-80944ac1.up.railway.app/delete-account`.
+   - Content rating questionnaire: it's a messaging app where users can talk to each other.
+6. Store listing: everything is ready in `store/google-play/`: the 512×512 icon, the 1024×500
+   feature graphic and phone screenshots.
+7. After the closed test, apply for production access and send the release to *Production*.
 
-To publish, in App Store Connect fill in the app page: screenshots, description, category, the
-privacy policy URL `https://server-production-80944ac1.up.railway.app/privacy`, the privacy
-questions (you collect phone numbers and messages, linked to the user, not used for tracking),
-and under *App Review Information* a **demo phone number and password** (sign up for one in the
-app). Then pick the TestFlight build and click *Submit for Review*.
+### 4. Apple App Store
 
-GitHub's Mac machines are sometimes all busy; the upload then waits or fails without the code being
-at fault. Run it again later.
+Not set up. The iPhone builds were removed from the GitHub workflow; the iOS project files are
+still in `app/ios` if you want them later (it needs the Apple Developer Program and a Mac or a
+cloud Mac).
 
 ### 5. Windows
 

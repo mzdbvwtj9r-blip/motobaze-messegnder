@@ -111,6 +111,19 @@ test('privacy policy page', async () => {
   assert.match(await res.text(), /Delete account/);
 });
 
+test('delete account from the web page', async () => {
+  const page = await fetch(base + '/delete-account');
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Delete my account/);
+  const phone = '+15550008001';
+  const { token } = (await api('/api/signup', { method: 'POST', body: { phone, password: 'secret8' } })).body;
+  const del = (password) => api('/api/account/delete-by-phone', { method: 'POST', body: { phone, password } });
+  assert.equal((await del('wrong12')).status, 401);
+  assert.equal((await del('secret8')).status, 200);
+  assert.equal((await api('/api/me', { token })).status, 401);
+  assert.equal((await del('secret8')).status, 401);
+});
+
 test('WebSocket rejects a bad token', async () => {
   const ws = new WebSocket(`${base.replace('http', 'ws')}/ws?token=nope`);
   const err = await new Promise((r) => ws.on('error', r));
