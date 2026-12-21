@@ -27,19 +27,32 @@ real-time chat, start a chat by phone number, block, report, log out, delete acc
 
 The apps all talk to **your** server, so the server goes online first.
 
-### 1. Put the server online
+### 1. Put the server online (Railway)
 
-The server must be reachable at an `https://` address (the stores' apps refuse plain `http`).
-Any host that runs Docker works, such as Railway, Render, Fly.io or a small VPS.
+The apps need your server at an `https://` address. [Railway](https://railway.com) runs it straight
+from this GitHub repo, gives it an https address, and redeploys whenever you push. A trial is free;
+keeping it running all the time needs their Hobby plan (about US$5 a month at the time of writing:
+check their pricing page).
 
-```bash
-cd server
-docker build -t motobaze-server .
-docker run -p 8080:8080 -v motobaze-data:/data motobaze-server
-```
+1. Go to railway.com and **log in with GitHub**.
+2. **New Project > Deploy from GitHub repo**, pick `motobaze-messegnder`.
+   If Railway asks for access to your repositories, allow it for this one.
+3. Click the new service, open **Settings**, and set **Root Directory** to `server`.
+   Railway then finds `server/Dockerfile` and builds it.
+4. Open **Variables** and add `PORT` with the value `8080`.
+5. Add a **Volume** (right-click the service on the project canvas, or use the **Create** button)
+   and set its **mount path** to `/data`. This disk holds every account and message:
+   without it, each redeploy starts with an empty database.
+6. In **Settings > Networking**, click **Generate Domain** (enter port `8080` if asked).
+   You get an address like `https://motobaze-production.up.railway.app`.
+7. Open that address in a browser. You should see `{"name":"motobaze","ok":true}`.
 
-Keep the `/data` volume: it holds the database (`motobaze.db`) with every account and message.
-Put it behind HTTPS (most hosts do this for you) and note the address, e.g. `https://api.motobaze.com`.
+That address is your `SERVER_URL` for step 2. Real-time messages use WebSockets over the same address.
+
+Using another host instead? Anything that runs Docker works: build the `server/` folder,
+give it a persistent disk mounted at `/data`, and put HTTPS in front of port 8080.
+To run it on your own machine: `docker build -t motobaze-server server` then
+`docker run -p 8080:8080 -v motobaze-data:/data motobaze-server`.
 
 ### 2. Put this code on GitHub
 

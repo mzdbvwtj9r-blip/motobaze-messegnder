@@ -35,6 +35,19 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: npm test
+      - name: Build the server image and check it starts and keeps its data
+        run: |
+          docker build -t motobaze-server .
+          docker run -d --name mb -p 8080:8080 -v mbdata:/data motobaze-server
+          sleep 3
+          curl -sf localhost:8080/
+          curl -sf -X POST localhost:8080/api/signup -H 'Content-Type: application/json' \
+            -d '{"phone":"+15550000001","password":"secret1"}' >/dev/null
+          docker restart mb && sleep 3
+          curl -sf -X POST localhost:8080/api/login -H 'Content-Type: application/json' \
+            -d '{"phone":"+15550000001","password":"secret1"}' >/dev/null
+          echo "Server image works and kept its data across a restart"
+          docker logs mb
 
   android:
     runs-on: ubuntu-latest

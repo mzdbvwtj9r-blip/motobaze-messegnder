@@ -19,6 +19,8 @@
 // Every /api route except signup/login needs "Authorization: Bearer <token>".
 
 import http from 'node:http';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
@@ -365,7 +367,17 @@ export function createServer({ dbPath = ':memory:' } = {}) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT) || 8080;
   const dbPath = process.env.DB_PATH || 'motobaze.db';
-  createServer({ dbPath }).listen(port, () => {
-    console.log(`Motobaze server listening on http://localhost:${port} (database: ${dbPath})`);
+  mkdirSync(dirname(resolve(dbPath)), { recursive: true });
+  const server = createServer({ dbPath });
+  server.listen(port, () => {
+    console.log(`Motobaze server listening on port ${port} (database: ${dbPath})`);
   });
+  // Hosts stop the old copy with SIGTERM when deploying a new one: close the database cleanly.
+  const stop = (signal) => {
+    console.log(`${signal} received, shutting down`);
+    server.closeAll();
+    setTimeout(() => process.exit(0), 3000).unref();
+  };
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
 }
