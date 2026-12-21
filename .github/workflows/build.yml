@@ -2,7 +2,8 @@
 #   Android  .apk (install on a phone) and .aab (upload to Google Play)
 #   Windows  setup .exe installer and a portable .zip
 #   Linux    .AppImage (runs anywhere), .deb (Ubuntu/Debian) and a .tar.gz
-# Push a tag like v1.0.0 to also publish the files as a GitHub Release.
+# Publish a GitHub Release (Releases > Draft a new release, tag v1.0.1 etc.) or push a tag like v1.0.1:
+# the files are built and attached to the release, and the download page serves them.
 #
 # Settings > Secrets and variables > Actions:
 #   Variable  SERVER_URL                  your server's https:// address (optional: defaults to the Railway server below)
@@ -17,6 +18,8 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
 
 env:
@@ -145,10 +148,12 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [server, android, windows, linux]
+    # A new release can start this twice (tag push and release events): run them one after the other.
+    concurrency: { group: 'release-${{ github.ref }}', cancel-in-progress: false }
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
         with: { path: dist, pattern: 'motobaze-{windows,linux,android}', merge-multiple: true }
       - uses: softprops/action-gh-release@v2
-        with: { files: dist/* }
+        with: { files: dist/*, overwrite_files: true }

@@ -12,7 +12,8 @@ version is possible later; the project files for it are in `app/ios` and `app/ma
 
 **Download page:** https://server-production-80944ac1.up.railway.app (Windows installer, Linux .deb and
 AppImage). Its buttons always point at the newest GitHub release, so publishing a new version is just
-pushing a tag such as `v1.0.1`.
+creating a release on GitHub (*Releases > Draft a new release*, new tag like `v1.0.1`): the files
+are built and attached by themselves in about 10 minutes.
 
 ## What's in this folder
 
