@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Motobaze
+Comment=Messenger
+Exec=motobaze
+Icon=motobaze
+Terminal=false
+Categories=Network;InstantMessaging;Chat;

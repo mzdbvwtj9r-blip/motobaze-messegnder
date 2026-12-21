@@ -1,0 +1,16 @@
+{
+  "name": "motobaze-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend for the Motobaze messenger: accounts (phone + password) and real-time messages.",
+  "type": "module",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
