@@ -5,7 +5,13 @@ import { createServer, normalizePhone } from '../server.js';
 
 let server, base;
 before(async () => {
-  server = createServer();
+  server = createServer({
+    fetchRelease: async () => [
+      { name: 'Motobaze-1.2.0-windows-setup.exe', url: 'https://example.test/setup.exe' },
+      { name: 'motobaze_1.2.0_amd64.deb', url: 'https://example.test/app.deb' },
+      { name: 'Motobaze-1.2.0-x86_64.AppImage', url: 'https://example.test/app.AppImage' },
+    ],
+  });
   await new Promise((r) => server.listen(0, r));
   base = `http://localhost:${server.address().port}`;
 });
@@ -122,6 +128,22 @@ test('delete account from the web page', async () => {
   assert.equal((await del('secret8')).status, 200);
   assert.equal((await api('/api/me', { token })).status, 401);
   assert.equal((await del('secret8')).status, 401);
+});
+
+test('download page and download links', async () => {
+  const home = await fetch(base + '/');
+  assert.equal(home.status, 200);
+  const html = await home.text();
+  for (const label of ['INSTALL WINDOWS', 'INSTALL LINUX (.deb)', 'INSTALL LINUX (.appimage)']) assert.ok(html.includes(label), label);
+  assert.equal((await fetch(base + '/icon.png')).headers.get('content-type'), 'image/png');
+  const where = async (kind) => (await fetch(base + '/download/' + kind, { redirect: 'manual' })).headers.get('location');
+  assert.equal(await where('windows'), 'https://example.test/setup.exe');
+  assert.equal(await where('deb'), 'https://example.test/app.deb');
+  assert.equal(await where('appimage'), 'https://example.test/app.AppImage');
+  // Not in this release: falls back to the releases page.
+  assert.match(await where('apk'), /github\.com\/.+\/releases$/);
+  assert.equal((await fetch(base + '/download/nope')).status, 404);
+  assert.deepEqual(await (await fetch(base + '/api/health')).json(), { name: 'motobaze', ok: true });
 });
 
 test('WebSocket rejects a bad token', async () => {

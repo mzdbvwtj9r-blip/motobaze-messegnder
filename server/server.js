@@ -15,14 +15,18 @@
 //   POST /api/report            { phone, reason }    -> { ok }     (also blocks them)
 //   POST /api/account/delete    { password }         -> { ok }     (deletes the account and its messages)
 //   POST /api/account/delete-by-phone { phone, password } -> { ok } (same, without logging in: for the web page)
-// Web pages: /privacy (privacy policy), /delete-account (delete an account from a browser)
+//   GET  /api/health                                 -> { name, ok }
+// Web pages: / (download page), /privacy (privacy policy), /delete-account (delete an account in a browser)
+// Downloads: /download/windows, /download/deb, /download/appimage, /download/apk
+//            redirect to that file in the newest GitHub release.
 // WebSocket: /ws?token=<token>  -> server pushes { type: "message", message }
 //
 // Every /api route except signup/login needs "Authorization: Bearer <token>".
 
 import http from 'node:http';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
@@ -52,6 +56,31 @@ async function checkPassword(password, stored) {
 }
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+
+const PUBLIC_DIR = resolve(dirname(fileURLToPath(import.meta.url)), 'public');
+const STATIC_FILES = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/icon.png': ['icon.png', 'image/png'],
+};
+
+// Which release file each download link points to.
+const DOWNLOADS = {
+  windows: /windows-setup\.exe$/i,
+  deb: /_amd64\.deb$/i,
+  appimage: /\.AppImage$/,
+  apk: /android\.apk$/i,
+};
+const GITHUB_REPO = process.env.GITHUB_REPO || 'mzdbvwtj9r-blip/motobaze-messegnder';
+const RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
+
+async function fetchLatestReleaseAssets() {
+  const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
+    headers: { 'User-Agent': 'motobaze-server', Accept: 'application/vnd.github+json' },
+  });
+  if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+  const release = await res.json();
+  return release.assets.map((a) => ({ name: a.name, url: a.browser_download_url }));
+}
 
 // Public privacy policy, linked from the App Store and Google Play listings.
 const PRIVACY_PAGE = `<!DOCTYPE html>
@@ -120,7 +149,7 @@ document.getElementById('f').addEventListener('submit', async (e) => {
 </script>
 </body></html>`;
 
-export function createServer({ dbPath = ':memory:' } = {}) {
+export function createServer({ dbPath = ':memory:', fetchRelease = fetchLatestReleaseAssets } = {}) {
   const db = new DatabaseSync(dbPath);
   db.exec(`
     PRAGMA journal_mode = WAL;
@@ -269,7 +298,7 @@ export function createServer({ dbPath = ':memory:' } = {}) {
     const path = url.pathname;
     const method = req.method;
 
-    if (method === 'GET' && path === '/') return { name: 'motobaze', ok: true };
+    if (method === 'GET' && path === '/api/health') return { name: 'motobaze', ok: true };
 
     if (method === 'POST' && path === '/api/signup') {
       const { phone, password } = readCredentials(await readJson(req));
@@ -396,6 +425,20 @@ export function createServer({ dbPath = ':memory:' } = {}) {
     return other;
   }
 
+  // Ask GitHub for the newest release at most every 5 minutes (it allows 60 requests an hour).
+  let releaseCache = { at: 0, assets: null };
+  async function downloadUrl(kind) {
+    if (Date.now() - releaseCache.at > 5 * 60 * 1000 || !releaseCache.assets) {
+      try {
+        releaseCache = { at: Date.now(), assets: await fetchRelease() };
+      } catch (err) {
+        console.error('Could not read the latest release:', err.message);
+        releaseCache = { at: Date.now() - 4 * 60 * 1000, assets: releaseCache.assets }; // retry in a minute
+      }
+    }
+    return releaseCache.assets?.find((a) => DOWNLOADS[kind].test(a.name))?.url ?? RELEASES_PAGE;
+  }
+
   const server = http.createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
@@ -403,10 +446,23 @@ export function createServer({ dbPath = ':memory:' } = {}) {
     if (req.method === 'OPTIONS') { res.writeHead(204).end(); return; }
     try {
       const url = new URL(req.url, 'http://localhost');
-      const page = req.method === 'GET' && { '/privacy': PRIVACY_PAGE, '/delete-account': DELETE_PAGE }[url.pathname];
-      if (page) {
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page);
-        return;
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        const page = { '/privacy': PRIVACY_PAGE, '/delete-account': DELETE_PAGE }[url.pathname];
+        if (page) {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page);
+          return;
+        }
+        const file = STATIC_FILES[url.pathname];
+        if (file) {
+          res.writeHead(200, { 'Content-Type': file[1], 'Cache-Control': 'public, max-age=300' })
+            .end(readFileSync(resolve(PUBLIC_DIR, file[0])));
+          return;
+        }
+        const dl = /^\/download\/([a-z]+)$/.exec(url.pathname);
+        if (dl && DOWNLOADS[dl[1]]) {
+          res.writeHead(302, { Location: await downloadUrl(dl[1]), 'Cache-Control': 'no-store' }).end();
+          return;
+        }
       }
       const result = await route(req, url);
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(result));

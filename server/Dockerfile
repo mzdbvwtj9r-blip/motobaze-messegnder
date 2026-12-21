@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY server.js ./
+COPY public ./public
 # The database lives in /data. Mount a persistent disk there (a Railway volume,
 # or `docker run -v motobaze-data:/data ...`), or every redeploy starts empty.
 RUN mkdir -p /data

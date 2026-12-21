@@ -76,6 +76,7 @@ jobs:
             echo "keyAlias=$KEY_ALIAS"
             echo "keyPassword=$KEY_PASSWORD"
           } > android/key.properties
+          echo "ANDROID_SIGNED=yes" >> "$GITHUB_ENV"
       - run: flutter pub get
       - run: flutter analyze
       # Google Play needs a higher version code for every upload: use the build's run number.
@@ -86,8 +87,11 @@ jobs:
           mkdir -p ../dist
           cp build/app/outputs/bundle/release/app-release.aab ../dist/Motobaze-$VERSION-android.aab
           cp build/app/outputs/flutter-apk/app-release.apk ../dist/Motobaze-$VERSION-android.apk
+      # Debug-signed builds get a different name so they never go into a public release.
       - uses: actions/upload-artifact@v4
-        with: { name: motobaze-android, path: dist/* }
+        with:
+          name: ${{ env.ANDROID_SIGNED == 'yes' && 'motobaze-android' || 'motobaze-android-debug-signed' }}
+          path: dist/*
 
   windows:
     runs-on: windows-latest
@@ -145,6 +149,6 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: dist, merge-multiple: true }
+        with: { path: dist, pattern: 'motobaze-{windows,linux,android}', merge-multiple: true }
       - uses: softprops/action-gh-release@v2
         with: { files: dist/* }

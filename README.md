@@ -10,12 +10,16 @@ Then you start a chat by typing someone's phone number, and messages arrive inst
 Motobaze runs on **Android, Windows and Linux**. (The app is built with Flutter, so an iPhone or Mac
 version is possible later; the project files for it are in `app/ios` and `app/macos`.)
 
+**Download page:** https://server-production-80944ac1.up.railway.app (Windows installer, Linux .deb and
+AppImage). Its buttons always point at the newest GitHub release, so publishing a new version is just
+pushing a tag such as `v1.0.1`.
+
 ## What's in this folder
 
 | Folder | What it is |
 |---|---|
 | `app/` | The Motobaze app (Flutter). One codebase for every platform. |
-| `server/` | The Motobaze server (Node.js). Stores accounts and messages and delivers them live. |
+| `server/` | The Motobaze server (Node.js). Stores accounts and messages and delivers them live, and serves the download page (`server/public/`). |
 | `.github/workflows/build.yml` | Builds the app for every platform automatically on GitHub. |
 
 Features: sign up / log in with phone + password, stay logged in, chat list, one-to-one
