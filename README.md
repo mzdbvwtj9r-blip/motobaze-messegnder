@@ -29,6 +29,11 @@ The apps all talk to **your** server, so the server goes online first.
 
 ### 1. Put the server online (Railway)
 
+> **Already done:** the server runs on Railway at
+> `https://server-production-80944ac1.up.railway.app` (project `motobaze`, service `server`,
+> disk mounted at `/data`). It redeploys by itself when anything in `server/` changes on `main`,
+> and every app built by GitHub connects to it. The steps below are for setting it up again elsewhere.
+
 The apps need your server at an `https://` address. [Railway](https://railway.com) runs it straight
 from this GitHub repo, gives it an https address, and redeploys whenever you push. A trial is free;
 keeping it running all the time needs their Hobby plan (about US$5 a month at the time of writing:

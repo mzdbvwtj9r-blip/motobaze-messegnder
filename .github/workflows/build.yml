@@ -6,7 +6,7 @@
 # Push a tag like v1.0.0 to also publish the files as a GitHub Release.
 #
 # Settings > Secrets and variables > Actions:
-#   Variable  SERVER_URL                  your server's https:// address (required for real use)
+#   Variable  SERVER_URL                  your server's https:// address (optional: defaults to the Railway server below)
 #   Secrets   ANDROID_KEYSTORE_BASE64     upload keystore, base64-encoded (for Google Play)
 #             ANDROID_KEYSTORE_PASSWORD
 #             ANDROID_KEY_ALIAS
@@ -22,7 +22,8 @@ on:
 
 env:
   FLUTTER_VERSION: '3.50.3'
-  SERVER_URL: ${{ vars.SERVER_URL }}
+  # The live Motobaze server on Railway. A SERVER_URL variable in the repo settings overrides it.
+  SERVER_URL: ${{ vars.SERVER_URL || 'https://server-production-80944ac1.up.railway.app' }}
   APPIMAGETOOL_URL: https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
 
 jobs:
