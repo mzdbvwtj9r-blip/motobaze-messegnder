@@ -51,6 +51,38 @@ async function checkPassword(password, stored) {
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
+// Public privacy policy, linked from the App Store and Google Play listings.
+const PRIVACY_PAGE = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motobaze privacy policy</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;color:#1a1a1a}
+h1{font-size:28px}h2{font-size:19px;margin-top:28px}</style></head><body>
+<h1>Motobaze privacy policy</h1>
+<p>Last updated: December 2026</p>
+<p>Motobaze is a messenger. This page explains what it stores and why.</p>
+<h2>What we store</h2>
+<ul>
+<li><b>Your phone number</b>, which is your username. We do not send you text messages and do not check the number.</li>
+<li><b>Your password</b>, stored only as a one-way hash (scrypt). Nobody, including us, can read it.</li>
+<li><b>Your messages</b>: the text, who sent it, who received it, and when.</li>
+<li><b>People you block</b>, and <b>reports</b> you send about other users, including the reason you give.</li>
+<li>A login token for each device you are signed in on.</li>
+</ul>
+<p>We do not collect your contacts, location, photos, advertising ID or any tracking data. There are no ads and no analytics, and we never sell or share your data.</p>
+<h2>How it is protected</h2>
+<p>Everything travels between the app and our server over encrypted HTTPS. Messages are <b>not end-to-end encrypted</b>: they are stored on our server so they can be delivered to the other person, and the people who run the server could technically read them.</p>
+<h2>Where it is stored</h2>
+<p>On our server, hosted by Railway (railway.com).</p>
+<h2>How long we keep it</h2>
+<p>Until you delete your account. Reports are kept so we can deal with abuse.</p>
+<h2>Deleting your account</h2>
+<p>In the app, open the account menu and choose <b>Delete account</b>. Your account, your messages (sent and received) and your login tokens are deleted from the server right away and cannot be recovered.</p>
+<h2>Children</h2>
+<p>Motobaze is not meant for children under 13.</p>
+<h2>Contact</h2>
+<p>Questions or requests: open an issue at <a href="https://github.com/mzdbvwtj9r-blip/motobaze-messegnder/issues">github.com/mzdbvwtj9r-blip/motobaze-messegnder/issues</a>.</p>
+</body></html>`;
+
 export function createServer({ dbPath = ':memory:' } = {}) {
   const db = new DatabaseSync(dbPath);
   db.exec(`
@@ -317,6 +349,10 @@ export function createServer({ dbPath = ':memory:' } = {}) {
     if (req.method === 'OPTIONS') { res.writeHead(204).end(); return; }
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (req.method === 'GET' && url.pathname === '/privacy') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(PRIVACY_PAGE);
+        return;
+      }
       const result = await route(req, url);
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(result));
     } catch (err) {

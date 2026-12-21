@@ -101,20 +101,36 @@ The version number comes from `version:` in `app/pubspec.yaml`.
 
 ### 4. Apple App Store (iPhone)
 
-Apple only allows uploads that are signed on a Mac, so you need:
+GitHub builds, signs and uploads the iPhone app for you (`.github/workflows/app-store.yml`).
+You need the Apple Developer Program (US$99 a year), then do these once:
 
-- The Apple Developer Program (US$99 a year).
-- A Mac with Xcode, or a cloud Mac service (e.g. Codemagic or GitHub's macOS runners with your signing certificate).
+1. **Register the app's ID.** At developer.apple.com go to *Certificates, Identifiers & Profiles >
+   Identifiers > +*, choose *App IDs > App*, description `Motobaze`, *Explicit* bundle ID
+   `com.motobaze.motobaze`. (If Apple says it's taken, pick another, e.g. `com.yourname.motobaze`,
+   and tell Claude to change it in the project.)
+2. **Create the app.** In App Store Connect: *Apps > + > New App*, platform iOS, name `Motobaze`
+   (names are unique across the whole App Store; if it's taken, try e.g. `Motobaze Messenger`),
+   pick the bundle ID from step 1, SKU `motobaze`.
+3. **Make an API key.** App Store Connect: *Users and Access > Integrations > App Store Connect API >
+   Team Keys > +*, name `GitHub`, access **Admin**. Download the `.p8` file (Apple lets you download it
+   only once) and note the **Key ID** and the **Issuer ID** shown above the list.
+4. **Find your Team ID.** developer.apple.com > *Account > Membership details*.
+5. **Save them in GitHub, not in a chat.** In this repo: *Settings > Secrets and variables > Actions >
+   New repository secret*, four times:
+   `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, and
+   `APP_STORE_CONNECT_KEY` (open the `.p8` file in a text editor and paste all of it, including the
+   `BEGIN`/`END` lines).
+6. **Upload.** *Actions > Upload to App Store > Run workflow*. When it's green, the build appears in
+   App Store Connect under *TestFlight* after Apple processes it (5 to 30 minutes).
 
-Then:
+To publish, in App Store Connect fill in the app page: screenshots, description, category, the
+privacy policy URL `https://server-production-80944ac1.up.railway.app/privacy`, the privacy
+questions (you collect phone numbers and messages, linked to the user, not used for tracking),
+and under *App Review Information* a **demo phone number and password** (sign up for one in the
+app). Then pick the TestFlight build and click *Submit for Review*.
 
-1. Install Flutter on the Mac, open `app/ios/Runner.xcworkspace` in Xcode.
-2. In **Signing & Capabilities** pick your Team. The bundle ID is `com.motobaze.motobaze`
-   (change it if Apple says it's taken).
-3. Build: `cd app && flutter build ipa --dart-define=SERVER_URL=https://your-server`.
-4. Upload the `.ipa` with Apple's **Transporter** app, or from Xcode (Product > Archive > Distribute).
-5. In App Store Connect add screenshots, a privacy policy URL, and a **demo phone number and
-   password** for Apple's reviewers (create one on your server).
+GitHub's Mac machines are sometimes all busy; the upload then waits or fails without the code being
+at fault. Run it again later.
 
 ### 5. Windows
 

@@ -104,6 +104,13 @@ test('block, report and delete account', async () => {
   assert.ok(await signup('+15550007001'));
 });
 
+test('privacy policy page', async () => {
+  const res = await fetch(base + '/privacy');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /text\/html/);
+  assert.match(await res.text(), /Delete account/);
+});
+
 test('WebSocket rejects a bad token', async () => {
   const ws = new WebSocket(`${base.replace('http', 'ws')}/ws?token=nope`);
   const err = await new Promise((r) => ws.on('error', r));
