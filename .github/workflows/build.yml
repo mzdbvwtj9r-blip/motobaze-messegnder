@@ -74,6 +74,9 @@ jobs:
 
   ios:
     runs-on: macos-latest
+    # GitHub's Macs are sometimes all busy; then this job fails without the code being at fault.
+    # Re-run it from the Actions tab later. It doesn't block the other downloads.
+    timeout-minutes: 60
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v4
@@ -141,7 +144,11 @@ jobs:
         with: { name: motobaze-linux, path: dist/* }
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Publishes whatever built; the iPhone build is left out if no Mac was free.
+    if: >-
+      always() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.server.result == 'success' && needs.android.result == 'success' &&
+      needs.windows.result == 'success' && needs.linux.result == 'success'
     needs: [server, android, ios, windows, linux]
     runs-on: ubuntu-latest
     permissions: { contents: write }
