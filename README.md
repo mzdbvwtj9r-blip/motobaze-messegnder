@@ -11,9 +11,9 @@ Motobaze runs on **Android, Windows and Linux**. (The app is built with Flutter,
 version is possible later; the project files for it are in `app/ios` and `app/macos`.)
 
 **Download page:** https://server-production-80944ac1.up.railway.app (Windows installer, Linux .deb and
-AppImage). Its buttons always point at the newest GitHub release, so publishing a new version is just
-creating a release on GitHub (*Releases > Draft a new release*, new tag like `v1.0.1`): the files
-are built and attached by themselves in about 10 minutes.
+AppImage). Its buttons always point at the newest GitHub release. To publish a new version, raise `version:` in
+`app/pubspec.yaml` (e.g. `1.0.1+1`) and push to `main`: GitHub builds everything and publishes the
+release by itself in about 10 minutes.
 
 ## What's in this folder
 

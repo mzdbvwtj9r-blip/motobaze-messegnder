@@ -146,14 +146,37 @@ jobs:
         with: { name: motobaze-linux, path: dist/* }
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Publishes a GitHub Release with the built files; the download page always serves the newest one.
+    # - On main: when app/pubspec.yaml has a version without a release yet (raise `version:` to publish).
+    # - When you publish a release or push a tag yourself: attaches the files to it.
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      startsWith(github.ref, 'refs/tags/v')
     needs: [server, android, windows, linux]
-    # A new release can start this twice (tag push and release events): run them one after the other.
-    concurrency: { group: 'release-${{ github.ref }}', cancel-in-progress: false }
     runs-on: ubuntu-latest
     permissions: { contents: write }
+    concurrency: { group: release, cancel-in-progress: false }
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: dist, pattern: 'motobaze-{windows,linux,android}', merge-multiple: true }
-      - uses: softprops/action-gh-release@v2
-        with: { files: dist/*, overwrite_files: true }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "Motobaze ${TAG#v}" --notes ""
+            gh release upload "$TAG" dist/* --clobber
+            exit 0
+          fi
+          VERSION=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' app/pubspec.yaml)
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists. Raise version: in app/pubspec.yaml to publish a new one."
+            exit 0
+          fi
+          printf 'Download Motobaze %s:\n\n- Windows: Motobaze-%s-windows-setup.exe (installer) or the portable zip\n- Linux: motobaze_%s_amd64.deb (Ubuntu, Debian, Mint) or Motobaze-%s-x86_64.AppImage (any Linux)\n' \
+            "$VERSION" "$VERSION" "$VERSION" "$VERSION" > notes.md
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Motobaze $VERSION" --notes-file notes.md
+          echo "### Published release v$VERSION" >> "$GITHUB_STEP_SUMMARY"
