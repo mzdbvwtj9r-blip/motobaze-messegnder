@@ -51,11 +51,19 @@ and the files are also attached to a GitHub **Release**:
 
 | File | For |
 |---|---|
-| `motobaze-android.aab` | Upload to Google Play |
-| `motobaze-android.apk` | Install directly on an Android phone |
-| `motobaze-ios-unsigned.ipa` | Proof the iPhone build works (App Store upload is step 4) |
-| `motobaze-windows.zip` | Windows: unzip and run `motobaze.exe` |
-| `motobaze-linux-x64.tar.gz` | Linux: unpack and run `motobaze/motobaze` |
+| `Motobaze-1.0.0-android.apk` | Android: open it on the phone to install (allow "install unknown apps" when asked) |
+| `Motobaze-1.0.0-android.aab` | Upload to Google Play |
+| `Motobaze-1.0.0-windows-setup.exe` | Windows installer: adds Motobaze to the Start menu, uninstall from Settings > Apps |
+| `Motobaze-1.0.0-windows-portable.zip` | Windows without installing: unzip and run `motobaze.exe` |
+| `Motobaze-1.0.0-x86_64.AppImage` | Any Linux: make it executable (`chmod +x`) and double-click it |
+| `motobaze_1.0.0_amd64.deb` | Ubuntu, Debian, Mint: double-click, or `sudo apt install ./motobaze_1.0.0_amd64.deb` |
+| `Motobaze-1.0.0-linux-x64.tar.gz` | Linux by hand: unpack and run `motobaze/motobaze` |
+| `Motobaze-1.0.0-ios-unsigned.ipa` | Proof the iPhone build works (App Store upload is step 4) |
+
+The Windows installer isn't code-signed, so Windows shows "Windows protected your PC" the first
+time: click **More info > Run anyway**. Buying a code-signing certificate removes that warning.
+
+The version number comes from `version:` in `app/pubspec.yaml`.
 
 ### 3. Google Play (Android)
 
@@ -92,15 +100,15 @@ Then:
 
 ### 5. Windows
 
-The `motobaze-windows.zip` from step 2 already works: people unzip it and run `motobaze.exe`.
+`Motobaze-…-windows-setup.exe` from step 2 is a normal installer people can download and run.
 For the Microsoft Store, package it as MSIX (the `msix` Flutter package does this) and submit it
 in Microsoft Partner Center.
 
 ### 6. Linux
 
-`motobaze-linux-x64.tar.gz` already works on most distributions (it needs GTK 3, which desktop
-Linux has). It includes `motobaze.desktop` and an icon for menu integration. Snap Store or
-Flathub are optional next steps.
+The `.AppImage` runs on almost any desktop Linux without installing; the `.deb` installs on
+Ubuntu/Debian with a menu entry and a `motobaze` command. Both need GTK 3, which desktop Linux
+has. Snap Store or Flathub are optional next steps.
 
 ---
 
